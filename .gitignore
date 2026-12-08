@@ -1,3 +1,4 @@
 .env
+.env.integration
 node_modules
 data

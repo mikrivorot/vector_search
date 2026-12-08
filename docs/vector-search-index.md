@@ -20,10 +20,11 @@ The index definition used by this project is:
 The index is created by the project migration:
 
 ```sh
-npm run create-vector-index
+npm run create-news-vector-index
+npm run create-books-vector-index
 ```
 
-It creates an index named `description_vector_index`. If an index with that name already exists, the migration skips it; it does not update an existing definition. Index creation is asynchronous and may take time before the index is ready for queries.
+Each command creates an index named `description_vector_index` in its dataset's collection. If an index with that name already exists, the migration skips it; it does not update an existing definition. Index creation is asynchronous and may take time before the index is ready for queries.
 
 Queries use MongoDB's `$vectorSearch` aggregation stage and an embedding generated with the same model and dimensions as the stored vectors. See [Text Embeddings](text-embeddings.md) for how this project generates vectors.
 

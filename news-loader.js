@@ -3,14 +3,13 @@ const {
   vectorizeText,
   connectToMongoDB,
   closeMongoDBConnection,
-  MONGO_COLLECTION,
+  getMongoConfig,
 } = require("./util");
 
 async function loadVectorizedData() {
-  const db = await connectToMongoDB();
-  const collection = db.collection(MONGO_COLLECTION);
-
   try {
+    const db = await connectToMongoDB();
+    const collection = db.collection(getMongoConfig("news").collection);
     for (const newsItem of newsArray) {
       const text = newsItem.short_description;
 
@@ -35,9 +34,14 @@ async function loadVectorizedData() {
     }
   } catch (error) {
     console.error("Error during data loading:", error);
+    process.exitCode = 1;
   } finally {
     await closeMongoDBConnection();
   }
 }
 
-loadVectorizedData();
+if (require.main === module) {
+  loadVectorizedData();
+}
+
+module.exports = loadVectorizedData;

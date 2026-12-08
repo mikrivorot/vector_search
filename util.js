@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("dotenv").config({ path: require("node:path").join(__dirname, ".env") });
 const { MongoClient, ServerApiVersion } = require("mongodb");
 const nodeUtil = require("node:util");
 // tfjs-node 4.22 expects this utility, which Node 24 removed.
@@ -6,54 +6,68 @@ nodeUtil.isNullOrUndefined ??= (value) => value === null || value === undefined;
 require("@tensorflow/tfjs-node");
 const us_encoder = require("@tensorflow-models/universal-sentence-encoder");
 
-const { MONGO_HOST, MONGO_PORT, MONGO_USER, MONGO_PASS, MONGO_DB, MONGO_COLLECTION } = process.env;
+let connection;
+let modelPromise;
 
-const uri = `mongodb+srv://${MONGO_USER}:${MONGO_PASS}@${MONGO_HOST}/?retryWrites=true&w=majority`;
-
-let client;
-let model;
-
-async function loadModel() {
-  if (!model) {
-    // Load the pretrained encoder once and reuse it across requests.
-    model = await us_encoder.load();
+function getMongoConfig(dataset = "news") {
+  if (dataset !== "news" && dataset !== "books") {
+    throw new Error(`Unknown dataset: ${dataset}`);
   }
+  const books = dataset === "books";
+  return {
+    host: process.env.MONGO_HOST,
+    user: process.env.MONGO_USER,
+    pass: process.env.MONGO_PASS,
+    database: process.env.MONGO_DB,
+    collection: books ? process.env.BOOKS_MONGO_COLLECTION : process.env.NEWS_MONGO_COLLECTION,
+  };
 }
 
 async function vectorizeText(text) {
-  await loadModel();
+  if (!modelPromise) {
+    modelPromise = us_encoder.load().catch((error) => {
+      modelPromise = undefined;
+      throw error;
+    });
+  }
+  const model = await modelPromise;
   // The encoder returns one 512-dimensional embedding for this text input.
   const embeddingsRequest = await model.embed(text);
-  const vector = embeddingsRequest.arraySync()[0];
-  return vector;
+  try {
+    return embeddingsRequest.arraySync()[0];
+  } finally {
+    embeddingsRequest.dispose();
+  }
 }
 
-async function connectToMongoDB() {
-  if (!client) {
-    client = new MongoClient(uri, {
-      serverApi: {
-        version: ServerApiVersion.v1,
-        strict: false,
-        deprecationErrors: true,
-      },
+async function connectToMongoDB(dataset = "news") {
+  const config = getMongoConfig(dataset);
+  if (!connection) {
+    const uri = `mongodb+srv://${encodeURIComponent(config.user)}:${encodeURIComponent(config.pass)}@${config.host}/?retryWrites=true&w=majority`;
+    const client = new MongoClient(uri, {
+      serverApi: { version: ServerApiVersion.v1, strict: false, deprecationErrors: true },
     });
-    try {
-      await client.connect();
+    connection = client.connect().then(() => {
       console.log("Connected to MongoDB Atlas");
-    } catch (err) {
-      console.error("Error connecting to MongoDB:", err);
-      throw err;
-    }
+      return client;
+    }).catch(async (error) => {
+      connection = undefined;
+      console.error("Error connecting to MongoDB:", error);
+      await client.close();
+      throw error;
+    });
   }
-  return client.db(MONGO_DB);
+  const client = await connection;
+  return client.db(config.database);
 }
 
 async function closeMongoDBConnection() {
-  if (client) {
+  if (connection) {
+    const client = await connection;
     await client.close();
+    connection = undefined;
     console.log("MongoDB connection closed");
-    client = null;
   }
 }
 
-module.exports = { vectorizeText, connectToMongoDB, closeMongoDBConnection, MONGO_COLLECTION };
+module.exports = { vectorizeText, connectToMongoDB, closeMongoDBConnection, getMongoConfig };

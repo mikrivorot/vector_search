@@ -1,15 +1,15 @@
 const {
   closeMongoDBConnection,
   connectToMongoDB,
-  MONGO_COLLECTION,
+  getMongoConfig,
 } = require("../util");
 
 const INDEX_NAME = "description_vector_index";
 
-async function createVectorSearchIndex() {
+async function createVectorSearchIndex(dataset = "news") {
   try {
-    const db = await connectToMongoDB();
-    const collection = db.collection(MONGO_COLLECTION);
+    const db = await connectToMongoDB(dataset);
+    const collection = db.collection(getMongoConfig(dataset).collection);
     const existingIndexes = await collection.listSearchIndexes(INDEX_NAME).toArray();
 
     if (existingIndexes.length > 0) {
@@ -41,4 +41,8 @@ async function createVectorSearchIndex() {
   }
 }
 
-createVectorSearchIndex();
+if (require.main === module) {
+  createVectorSearchIndex();
+}
+
+module.exports = createVectorSearchIndex;
