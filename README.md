@@ -3,6 +3,11 @@
 One Node.js project loads and searches both news and books. Both datasets use
 512-dimensional Universal Sentence Encoder embeddings and cosine Vector Search.
 
+Repository-specific assistant skills:
+- [Runtime and search API](.github/skills/mongodb-vector-search/SKILL.md)
+- [Loaders, indexes, and cleanup](.github/skills/mongodb-vector-data/SKILL.md)
+- [Search integration tests](.github/skills/mongodb-vector-integration/SKILL.md)
+
 ## Setup and Data
 
 Use Node 24, run `npm install`, and configure `.env` using `.env.example`.
