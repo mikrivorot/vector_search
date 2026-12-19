@@ -8,6 +8,11 @@ description: Configure or troubleshoot this repository's shared MongoDB connecti
 Read the current implementation before editing. Keep one Node.js/CommonJS
 project and package manifest.
 
+Layout: settings in `src/config.js`; per-dataset fields and search tuning
+(candidates, score threshold, projection) in `src/datasets.js`; connection in
+`src/db/mongo.js`; embeddings in `src/embeddings/encoder.js`; search pipeline in
+`src/search/`; Express app in `src/api/`; `npm start` runs `scripts/server.js`.
+
 ## Shared Configuration
 
 - One MongoClient and one database serve both collections. Cache the connection
@@ -26,7 +31,8 @@ project and package manifest.
 
 - Use Node 24 and package scripts with `NODE_USE_SYSTEM_CA=1` set before Node
   starts. Never disable certificate verification to solve TLS errors.
-- Preserve the guarded `util.isNullOrUndefined` shim before TensorFlow loads:
+- Preserve the guarded `util.isNullOrUndefined` shim in `src/embeddings/encoder.js`
+  before TensorFlow loads:
   tfjs-node 4.22 needs that utility, removed in Node 24.
 - Universal Sentence Encoder produces 512-dimensional vectors. Reuse its
   loading promise and dispose tensors after reading their values.
@@ -45,7 +51,7 @@ project and package manifest.
 - Preserve existing search behavior: news has 100 candidates and score > 0.4;
   books has 5 candidates and score > 0.1; both return at most 5 results.
 - Swagger UI: `/api-docs/`. OpenAPI JSON: `/openapi.json`.
-  Keep `openapi.js` consistent with routes.
+  Keep `src/api/openapi.js` consistent with routes.
 - Connection refused means no reachable server is listening. Loaders and
   migrations do not start the API.
 - For empty results, inspect destination, document/vector counts, and index

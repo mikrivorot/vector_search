@@ -33,6 +33,23 @@ Both migrations create `description_vector_index` in their respective collection
 Existing indexes are skipped. Wait for Atlas to report **READY** before searching.
 All runtime commands enable system CA trust for TLS.
 
+## Project Structure
+
+```
+src/
+  config.js              .env loading and per-dataset MongoDB settings
+  datasets.js            news/books: collection, embedded field, stored fields, search tuning
+  run-script.js          shared error handling and connection close for CLI scripts
+  db/                    MongoDB connection, vector index definition, runtime cleanup
+  embeddings/encoder.js  Universal Sentence Encoder (vectorizeText)
+  search/                $vectorSearch pipeline and search query
+  api/                   Express app, search handler, OpenAPI spec
+  loaders/               shared load loop and news/books data sources
+scripts/                 entry points: server, load-news, load-books, cleanup
+migrations/              vector search index creation
+test/integration/        search API integration tests
+```
+
 Run search integration tests with `npm test` (requires Atlas access).
 
 Lint with `npm run lint` (`npm run lint:fix` to auto-fix) and format with

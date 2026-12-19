@@ -32,6 +32,6 @@ Queries use MongoDB's `$vectorSearch` aggregation stage and an embedding generat
 
 A regular MongoDB index, created with `collection.createIndex()`, optimizes ordinary matching and sorting, such as filtering by `category` or sorting by `date`. It does not calculate cosine similarity and cannot replace a Vector Search index for nearest-neighbor queries. Conversely, a Vector Search index does not replace regular indexes for ordinary filters and sorts. A collection can use both kinds.
 
-![Atlas Vector Search index in the READY state](../image.png)
+![Atlas Vector Search index in the READY state](image.png)
 
 For deployment requirements, see [MongoDB vs. Atlas](mongodb-vs-atlas.md).

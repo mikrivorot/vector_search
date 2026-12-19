@@ -1,5 +1,3 @@
-const INDEX_NAME = "description_vector_index";
-
 async function cleanupCollections(db, names) {
   if (db.databaseName !== "test") throw new Error("Refusing to clean a database other than test");
   for (const name of names) {
@@ -16,4 +14,4 @@ async function cleanupCollections(db, names) {
   }
 }
 
-module.exports = { cleanupCollections, INDEX_NAME };
+module.exports = { cleanupCollections };

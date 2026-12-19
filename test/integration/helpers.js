@@ -12,9 +12,12 @@ assert.ok(process.env.NEWS_MONGO_COLLECTION, "NEWS_MONGO_COLLECTION is required"
 assert.ok(process.env.BOOKS_MONGO_COLLECTION, "BOOKS_MONGO_COLLECTION is required");
 assert.notEqual(process.env.NEWS_MONGO_COLLECTION, process.env.BOOKS_MONGO_COLLECTION);
 
-const app = require("../../server");
-const { connectToMongoDB, closeMongoDBConnection, getMongoConfig, vectorizeText } = require("../../util");
-const { cleanupCollections, INDEX_NAME } = require("./resources");
+const app = require("../../src/api/app");
+const { getMongoConfig } = require("../../src/config");
+const { connectToMongoDB, closeMongoDBConnection } = require("../../src/db/mongo");
+const { INDEX_NAME, VECTOR_INDEX } = require("../../src/db/vector-index");
+const { vectorizeText } = require("../../src/embeddings/encoder");
+const { cleanupCollections } = require("./resources");
 
 async function waitForIndex(collection, signal) {
   const deadline = Date.now() + 180000;
@@ -64,13 +67,7 @@ function createSearchFixture() {
               description_vector: vector,
             },
       );
-      await collection.createSearchIndex({
-        name: INDEX_NAME,
-        type: "vectorSearch",
-        definition: {
-          fields: [{ type: "vector", path: "description_vector", numDimensions: 512, similarity: "cosine" }],
-        },
-      });
+      await collection.createSearchIndex(VECTOR_INDEX);
     }
     await Promise.all(collections.map((collection) => waitForIndex(collection, signal)));
 

@@ -2,7 +2,7 @@
 
 An embedding converts text into a numeric vector that represents aspects of its meaning. This project uses the pretrained Universal Sentence Encoder through `@tensorflow-models/universal-sentence-encoder`.
 
-In `util.js`, `vectorizeText(text)` loads the model on the first call, reuses it afterward, and returns the first embedding produced for the input. The project's Vector Search index expects 512 numbers per embedding. You do not need to train the model, but use the same model for stored text and search queries so their vectors are comparable.
+In `src/embeddings/encoder.js`, `vectorizeText(text)` loads the model on the first call, reuses it afterward, and returns the first embedding produced for the input. The project's Vector Search index expects 512 numbers per embedding. You do not need to train the model, but use the same model for stored text and search queries so their vectors are comparable.
 
 You can embed many kinds of text, including titles, summaries, and long-form content. The loader currently embeds each news record's `short_description` from the [news category dataset](https://www.kaggle.com/datasets/rmisra/news-category-dataset/data).
 

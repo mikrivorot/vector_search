@@ -25,4 +25,4 @@ docker logs mongo-atlas-local
 docker exec -it mongo-atlas-local mongosh "mongodb://root:root@localhost:27017/?authSource=admin&directConnection=true"
 ```
 
-The project currently constructs an Atlas SRV connection URI in `util.js`, so it will need a `mongodb://` URI to connect to this local deployment. See [MongoDB vs. Atlas](mongodb-vs-atlas.md).
+The project currently constructs an Atlas SRV connection URI in `src/db/mongo.js`, so it will need a `mongodb://` URI to connect to this local deployment. See [MongoDB vs. Atlas](mongodb-vs-atlas.md).

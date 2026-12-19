@@ -1,3 +1,5 @@
-const createVectorSearchIndex = require("./001-create-news-vector-search-index");
+const { runScript } = require("../src/run-script");
+const { getCollection } = require("../src/db/mongo");
+const { ensureVectorIndex } = require("../src/db/vector-index");
 
-createVectorSearchIndex("books");
+runScript("Error creating vector search index:", async () => ensureVectorIndex(await getCollection("books")));

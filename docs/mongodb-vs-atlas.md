@@ -10,4 +10,4 @@ MongoDB is the database software; MongoDB Atlas is MongoDB's managed cloud servi
 
 The Vector Search index definition and `$vectorSearch` query are conceptually the same. Atlas manages the search service for you; a self-managed deployment needs Vector Search support configured and running. Check the [MongoDB Vector Search documentation](https://www.mongodb.com/docs/vector-search/) for current deployment requirements.
 
-This project's `util.js` currently builds an Atlas `mongodb+srv://` URI. The local Docker commands in [Local MongoDB Commands](local-mongodb-commands.md) start Atlas Local, but the current connection helper will need a standard `mongodb://` URI to connect to it.
+This project's `src/db/mongo.js` currently builds an Atlas `mongodb+srv://` URI. The local Docker commands in [Local MongoDB Commands](local-mongodb-commands.md) start Atlas Local, but the current connection helper will need a standard `mongodb://` URI to connect to it.

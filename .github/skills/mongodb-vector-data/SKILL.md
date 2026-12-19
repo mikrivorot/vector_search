@@ -11,8 +11,10 @@ see [runtime configuration](../mongodb-vector-search/SKILL.md).
 
 ## Loading Data
 
-- `news-loader.js`: `npm run load-news`.
-- `books-loader.js`: `npm run load-books`.
+- `scripts/load-news.js`: `npm run load-news`.
+- `scripts/load-books.js`: `npm run load-books`.
+- Both use `src/loaders/load-dataset.js` with a data source from `src/loaders/`;
+  stored fields come from `toDocument` in `src/datasets.js`.
 - Source data lives in ignored `data/newsData.json` and `data/books-summary.csv`.
 - Loaders insert documents every run; duplicates are possible. Do not silently
   replace insertion with upsert/deduplication.
@@ -22,8 +24,9 @@ see [runtime configuration](../mongodb-vector-search/SKILL.md).
 ## Index Migrations
 
 - News: `migrations/001-create-news-vector-search-index.js`.
-- Books: `migrations/002-create-books-vector-search-index.js`, reusing the
-  common migration implementation.
+- Books: `migrations/002-create-books-vector-search-index.js`.
+- Both call `ensureVectorIndex` from `src/db/vector-index.js`, which holds the
+  single index name and definition shared with cleanup and tests.
 - Commands: `npm run create-news-vector-index` and
   `npm run create-books-vector-index`.
 - Each collection uses `description_vector_index`, type `vectorSearch`, on
@@ -38,7 +41,7 @@ see [runtime configuration](../mongodb-vector-search/SKILL.md).
 
 ## Runtime Cleanup
 
-- `npm run clean` previews only.
+- `scripts/cleanup.js` (logic in `src/db/cleanup.js`); `npm run clean` previews only.
 - `npm run clean -- --yes` deletes all documents and the named vector index
   in both configured runtime collections. `clean-news`/`clean-books` limit scope.
 - Preserve collection containers, databases, unrelated collections, and other

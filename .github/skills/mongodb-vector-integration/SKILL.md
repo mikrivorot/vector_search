@@ -32,7 +32,8 @@ the removed merge/unit suite without a new request.
   and closes the shared client, including after setup or assertion failures.
 - `search.test.js` contains hooks and endpoint cases.
 - `helpers.js` contains shared fixtures, setup/teardown, index waiting, and
-  HTTP requests. `resources.js` contains collection cleanup.
+  HTTP requests, reusing `src/api/app.js` and `VECTOR_INDEX` from
+  `src/db/vector-index.js`. `resources.js` contains collection cleanup.
 - `matchers.js` registers native `node:test` custom assertions:
   `t.assert.searchResult(response, expected)` and
   `t.assert.httpError(response, status, message)`. No extra matcher library.
