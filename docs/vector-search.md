@@ -6,4 +6,4 @@ MongoDB compares the query vector with the vectors stored in `description_vector
 
 MongoDB uses ANN (Approximate Nearest Neighbor) search to find likely close matches efficiently. In this project's query, `numCandidates: 100` controls the candidate pool and `limit: 5` requests up to five results. A later `$match` removes results with a score at or below `0.4`, so fewer than five may be returned.
 
-cosine similarity: 
+cosine similarity:

@@ -1,12 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const csv = require("csv-parser");
-const {
-  vectorizeText,
-  connectToMongoDB,
-  closeMongoDBConnection,
-  getMongoConfig,
-} = require("./util");
+const { vectorizeText, connectToMongoDB, closeMongoDBConnection, getMongoConfig } = require("./util");
 
 async function loadVectorizedData() {
   try {

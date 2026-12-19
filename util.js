@@ -7,7 +7,7 @@ require("@tensorflow/tfjs-node");
 const us_encoder = require("@tensorflow-models/universal-sentence-encoder");
 
 let connection;
-let modelPromise;
+let tenzotModelPromise;
 
 function getMongoConfig(dataset = "news") {
   if (dataset !== "news" && dataset !== "books") {
@@ -24,13 +24,13 @@ function getMongoConfig(dataset = "news") {
 }
 
 async function vectorizeText(text) {
-  if (!modelPromise) {
-    modelPromise = us_encoder.load().catch((error) => {
-      modelPromise = undefined;
+  if (!tenzotModelPromise) {
+    tenzotModelPromise = us_encoder.load().catch((error) => {
+      tenzotModelPromise = undefined;
       throw error;
     });
   }
-  const model = await modelPromise;
+  const model = await tenzotModelPromise;
   // The encoder returns one 512-dimensional embedding for this text input.
   const embeddingsRequest = await model.embed(text);
   try {
@@ -47,15 +47,18 @@ async function connectToMongoDB(dataset = "news") {
     const client = new MongoClient(uri, {
       serverApi: { version: ServerApiVersion.v1, strict: false, deprecationErrors: true },
     });
-    connection = client.connect().then(() => {
-      console.log("Connected to MongoDB Atlas");
-      return client;
-    }).catch(async (error) => {
-      connection = undefined;
-      console.error("Error connecting to MongoDB:", error);
-      await client.close();
-      throw error;
-    });
+    connection = client
+      .connect()
+      .then(() => {
+        console.log("Connected to MongoDB Atlas");
+        return client;
+      })
+      .catch(async (error) => {
+        connection = undefined;
+        console.error("Error connecting to MongoDB:", error);
+        await client.close();
+        throw error;
+      });
   }
   const client = await connection;
   return client.db(config.database);

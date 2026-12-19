@@ -48,18 +48,22 @@ function createSearchFixture() {
     for (const dataset of ["news", "books"]) {
       const collection = await db.createCollection(getMongoConfig(dataset).collection);
       collections.push(collection);
-      await collection.insertOne(dataset === "books" ? {
-        id: "integration-book",
-        book_name: "Integration Robot Book",
-        summaries: text,
-        categories: "Science fiction",
-        description_vector: vector,
-      } : {
-        headline: "Integration Robot News",
-        link: "https://example.com/integration-robot",
-        short_description: text,
-        description_vector: vector,
-      });
+      await collection.insertOne(
+        dataset === "books"
+          ? {
+              id: "integration-book",
+              book_name: "Integration Robot Book",
+              summaries: text,
+              categories: "Science fiction",
+              description_vector: vector,
+            }
+          : {
+              headline: "Integration Robot News",
+              link: "https://example.com/integration-robot",
+              short_description: text,
+              description_vector: vector,
+            },
+      );
       await collection.createSearchIndex({
         name: INDEX_NAME,
         type: "vectorSearch",
@@ -82,15 +86,22 @@ function createSearchFixture() {
     try {
       const tasks = [];
       if (database) {
-        tasks.push((async () => {
-          await cleanupCollections(database, names);
-          console.log("Cleanup verified: no configured test collections or indexes remain.");
-        })());
+        tasks.push(
+          (async () => {
+            await cleanupCollections(database, names);
+            console.log("Cleanup verified: no configured test collections or indexes remain.");
+          })(),
+        );
       }
-      if (server) tasks.push(new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+      if (server)
+        tasks.push(new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))));
       const results = await Promise.allSettled(tasks);
       const failures = results.filter((result) => result.status === "rejected");
-      if (failures.length) throw new AggregateError(failures.map((result) => result.reason), "Integration test cleanup failed");
+      if (failures.length)
+        throw new AggregateError(
+          failures.map((result) => result.reason),
+          "Integration test cleanup failed",
+        );
     } finally {
       await closeMongoDBConnection();
     }

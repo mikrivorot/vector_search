@@ -7,7 +7,9 @@ async function cleanDataset(dataset, confirmed) {
   if (!config.database || !config.collection) {
     throw new Error(`Database and collection must be configured for ${dataset}`);
   }
-  console.log(`${confirmed ? "Cleaning" : "Previewing"} ${dataset}: ${config.host}/${config.database}.${config.collection}`);
+  console.log(
+    `${confirmed ? "Cleaning" : "Previewing"} ${dataset}: ${config.host}/${config.database}.${config.collection}`,
+  );
 
   const db = await connectToMongoDB(dataset);
   const exists = await db.listCollections({ name: config.collection }, { nameOnly: true }).hasNext();
@@ -36,7 +38,9 @@ async function main(args = process.argv.slice(2)) {
   }
   const confirmed = args.includes("--yes");
   if (!confirmed) {
-    console.log("Preview only. Pass --yes to delete ALL documents and the vector search index in the selected collections.");
+    console.log(
+      "Preview only. Pass --yes to delete ALL documents and the vector search index in the selected collections.",
+    );
   }
   try {
     for (const dataset of datasets.length ? datasets : ["news", "books"]) {

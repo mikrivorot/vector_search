@@ -1,8 +1,4 @@
-const {
-  closeMongoDBConnection,
-  connectToMongoDB,
-  getMongoConfig,
-} = require("../util");
+const { closeMongoDBConnection, connectToMongoDB, getMongoConfig } = require("../util");
 
 const INDEX_NAME = "description_vector_index";
 

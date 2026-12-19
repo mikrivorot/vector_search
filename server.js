@@ -20,25 +20,27 @@ function search(dataset) {
       const db = await connectToMongoDB(dataset);
       const collection = db.collection(getMongoConfig(dataset).collection);
       const query = await vectorizeText(text);
-      const results = await collection.aggregate([
-        {
-          $vectorSearch: {
-            index: "description_vector_index",
-            path: "description_vector",
-            queryVector: query,
-            numCandidates: books ? 5 : 100,
-            limit: 5,
+      const results = await collection
+        .aggregate([
+          {
+            $vectorSearch: {
+              index: "description_vector_index",
+              path: "description_vector",
+              queryVector: query,
+              numCandidates: books ? 5 : 100,
+              limit: 5,
+            },
           },
-        },
-        {
-          $project: {
-            _id: 0,
-            ...(books ? { book_name: 1, summaries: 1 } : { link: 1, headline: 1 }),
-            score: { $meta: "vectorSearchScore" },
+          {
+            $project: {
+              _id: 0,
+              ...(books ? { book_name: 1, summaries: 1 } : { link: 1, headline: 1 }),
+              score: { $meta: "vectorSearchScore" },
+            },
           },
-        },
-        { $match: { score: { $gt: books ? 0.1 : 0.4 } } },
-      ]).toArray();
+          { $match: { score: { $gt: books ? 0.1 : 0.4 } } },
+        ])
+        .toArray();
       res.status(200).send(results);
     } catch (error) {
       console.error(`Error searching ${dataset}:`, error);

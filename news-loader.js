@@ -1,10 +1,5 @@
 const newsArray = require("./data/newsData.json");
-const {
-  vectorizeText,
-  connectToMongoDB,
-  closeMongoDBConnection,
-  getMongoConfig,
-} = require("./util");
+const { vectorizeText, connectToMongoDB, closeMongoDBConnection, getMongoConfig } = require("./util");
 
 async function loadVectorizedData() {
   try {

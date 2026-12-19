@@ -4,6 +4,7 @@ One Node.js project loads and searches both news and books. Both datasets use
 512-dimensional Universal Sentence Encoder embeddings and cosine Vector Search.
 
 Repository-specific assistant skills:
+
 - [Runtime and search API](.github/skills/mongodb-vector-search/SKILL.md)
 - [Loaders, indexes, and cleanup](.github/skills/mongodb-vector-data/SKILL.md)
 - [Search integration tests](.github/skills/mongodb-vector-integration/SKILL.md)
@@ -33,6 +34,9 @@ Existing indexes are skipped. Wait for Atlas to report **READY** before searchin
 All runtime commands enable system CA trust for TLS.
 
 Run search integration tests with `npm test` (requires Atlas access).
+
+Lint with `npm run lint` (`npm run lint:fix` to auto-fix) and format with
+`npm run format` (`npm run format:check` to verify only).
 
 ## Clean Up After Usage
 
@@ -130,4 +134,3 @@ the configured collections before seeding. Do not run these tests concurrently.
 The cluster must have capacity for two additional search indexes. If it reports
 an index quota error, free test capacity or use a dedicated test cluster; the
 tests never delete indexes outside the two configured test collections to make room.
-

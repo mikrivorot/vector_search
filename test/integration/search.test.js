@@ -11,9 +11,10 @@ describe("search integration", { timeout: 240000 }, () => {
     it(`POST ${route} returns the seeded document`, async (t) => {
       //1. Preparation
       const body = { text: fixture.text };
-      const expected = route === "/search/books"
-        ? { book_name: "Integration Robot Book", summaries: fixture.text }
-        : { headline: "Integration Robot News", link: "https://example.com/integration-robot" };
+      const expected =
+        route === "/search/books"
+          ? { book_name: "Integration Robot Book", summaries: fixture.text }
+          : { headline: "Integration Robot News", link: "https://example.com/integration-robot" };
 
       //2. Execution
       const response = await fixture.post(route, body, t.signal);

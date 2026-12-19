@@ -59,7 +59,9 @@ module.exports = {
       SearchRequest: {
         type: "object",
         required: ["text"],
-        properties: { text: { type: "string", minLength: 1, pattern: "\\S", description: "Non-blank text to embed and search." } },
+        properties: {
+          text: { type: "string", minLength: 1, pattern: "\\S", description: "Non-blank text to embed and search." },
+        },
       },
       NewsResult: {
         type: "object",

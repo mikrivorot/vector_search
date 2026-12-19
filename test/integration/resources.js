@@ -3,7 +3,7 @@ const INDEX_NAME = "description_vector_index";
 async function cleanupCollections(db, names) {
   if (db.databaseName !== "test") throw new Error("Refusing to clean a database other than test");
   for (const name of names) {
-    if (!await db.listCollections({ name }, { nameOnly: true }).hasNext()) continue;
+    if (!(await db.listCollections({ name }, { nameOnly: true }).hasNext())) continue;
     const collection = db.collection(name);
     const indexes = await collection.listSearchIndexes().toArray();
     for (const index of indexes) {
