@@ -1,3 +1,6 @@
 .env
 .env.integration
 node_modules
+.DS_Store
+/cassandra-product/
+/data/full/

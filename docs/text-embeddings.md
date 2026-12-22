@@ -1,10 +1,10 @@
 # Text Embeddings
 
-An embedding converts text into a numeric vector that represents aspects of its meaning. This project uses the pretrained Universal Sentence Encoder through `@tensorflow-models/universal-sentence-encoder`.
+An embedding converts text into a numeric vector that represents aspects of its meaning. This project uses the pretrained [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) model, run locally through [Transformers.js](https://huggingface.co/docs/transformers.js) (`@huggingface/transformers`).
 
-In `src/embeddings/encoder.js`, `vectorizeText(text)` loads the model on the first call, reuses it afterward, and returns the first embedding produced for the input. The project's Vector Search index expects 512 numbers per embedding. You do not need to train the model, but use the same model for stored text and search queries so their vectors are comparable.
+In `src/mongodb/embeddings/encoder.js`, `vectorizeText(text)` embeds stored documents and `vectorizeQuery(text)` embeds search queries with bge's recommended instruction prefix. The model loads on the first call and is reused afterward. The project's Vector Search index expects 768 numbers per embedding. You do not need to train the model, but use the same model for stored text and search queries so their vectors are comparable.
 
-You can embed many kinds of text, including titles, summaries, and long-form content. The loader currently embeds each news record's `short_description` from the [news category dataset](https://www.kaggle.com/datasets/rmisra/news-category-dataset/data).
+You can embed many kinds of text, including titles, summaries, and long-form content. The loader currently embeds each review's `"<title>. <text>"` from the [Datafiniti Amazon product reviews](https://www.kaggle.com/datasets/datafiniti/consumer-reviews-of-amazon-products) dataset.
 
 ## Long Text
 

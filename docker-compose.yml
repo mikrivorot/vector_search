@@ -1,0 +1,57 @@
+name: mongodb-vector
+
+services:
+  mongodb:
+    # MongoDB + Atlas Search/Vector Search engine (mongot) in one local container.
+    image: mongodb/mongodb-atlas-local:8
+    ports:
+      - "27018:27017"
+    volumes:
+      - combined-mongodb-data:/data/db
+      - combined-mongodb-config:/data/configdb
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/runner", "healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+  cassandra:
+    image: cassandra:5.0
+    ports:
+      - "9043:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: products-cluster
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      MAX_HEAP_SIZE: 1G
+      HEAP_NEWSIZE: 256M
+    volumes:
+      - combined-cassandra-data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 40s
+
+  cassandra-ui:
+    image: dbgate/dbgate@sha256:f418a3d654a1de7ec62a46f35d3ac0926c6e175a4c2193620fa1e3819ef25668
+    ports:
+      - "3002:3000"
+    environment:
+      CONNECTIONS: cassandra
+      LABEL_cassandra: Cassandra (local)
+      ENGINE_cassandra: cassandra@dbgate-plugin-cassandra
+      SERVER_cassandra: cassandra
+      PORT_cassandra: "9042"
+      DATABASE_cassandra: products_ks
+      LOCAL_DATA_CENTER_cassandra: datacenter1
+    depends_on:
+      cassandra:
+        condition: service_healthy
+
+volumes:
+  combined-mongodb-data:
+  combined-mongodb-config:
+  combined-cassandra-data:
