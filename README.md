@@ -48,6 +48,7 @@ to use real Atlas later, remove `MONGO_URI` and configure the Atlas credentials.
 ```sh
 npm test                             # e2e: running local Compose services required
 npm run lint
+npm run review                       # offline SonarJS static analysis
 npm run format:check
 
 for db in mongodb cassandra; do
@@ -57,8 +58,9 @@ for db in mongodb cassandra; do
 done
 ```
 
-GitHub Actions runs ESLint and the e2e suite for every pull request update and every
-push to `main`. See [the CI guide](docs/ci.md) for how the workflow runs.
+GitHub Actions runs offline static analysis, ESLint, and the e2e suite for every
+pull request update. Pushes to `main` run ESLint and the e2e suite without the
+review. See [the CI guide](docs/ci.md) for how the workflow runs.
 
 Both endpoints return up to three reviews or a no-match message. Try
 `"recipe for chocolate cake"` for an off-topic query, or `{}` for a 400 response.

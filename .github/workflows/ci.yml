@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  checks:
+  review:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -24,13 +25,49 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run ESLint
+      - name: Review
+        run: npm run review
+
+  lint:
+    needs: review
+    if: ${{ !cancelled() && (needs.review.result == 'success' || (github.event_name == 'push' && needs.review.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
         run: npm run lint
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Start e2e databases
         run: docker compose up -d --wait mongodb cassandra
 
-      - name: Run end-to-end tests
+      - name: Test
         run: npm run test:e2e
         env:
           E2E_MONGO_URI: mongodb://localhost:27018/?directConnection=true
