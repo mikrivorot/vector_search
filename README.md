@@ -57,6 +57,9 @@ for db in mongodb cassandra; do
 done
 ```
 
+GitHub Actions runs ESLint and the e2e suite for every pull request update and every
+push to `main`. See [the CI guide](docs/ci.md) for how the workflow runs.
+
 Both endpoints return up to three reviews or a no-match message. Try
 `"recipe for chocolate cake"` for an off-topic query, or `{}` for a 400 response.
 `POST /search` remains a MongoDB alias.
