@@ -93,6 +93,8 @@ An exploratory offline exact search over a sample of reviews and queries found
 MiniLM faster to embed, while bge returned more relevant complaint matches in those
 examples. Models and databases differ: this is **not a database-only benchmark**.
 
+test
+
 Backend-specific code, scripts, migrations and e2e tests are grouped in `mongodb/`
 and `cassandra/` folders; the API, configuration and review input are shared.
 
