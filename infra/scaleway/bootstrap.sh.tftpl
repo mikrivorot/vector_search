@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+
+# Enable Docker now and after VM restarts.
+systemctl enable --now docker
+
+# Wait for the workflow to deliver the separate read-only registry credential.
+metadata_url="http://169.254.42.42/user_data/registry-pull-key"
+registry_key=""
+for attempt in $(seq 1 180); do
+  if registry_key="$(curl --fail --silent --noproxy '*' --local-port 1-1023 --max-time 2 "$metadata_url")" && [ -n "$registry_key" ]; then
+    break
+  fi
+  sleep 5
+done
+if [ -z "$registry_key" ]; then
+  echo "Timed out waiting for the registry pull credential" >&2
+  exit 1
+fi
+
+# Remove the credential from metadata before starting any containers.
+curl --fail --silent --show-error --noproxy '*' --local-port 1-1023 --max-time 10 \
+  --request DELETE --output /dev/null "$metadata_url"
+
+# Keep Docker's temporary login outside the persistent root configuration.
+docker_config="$(mktemp -d /run/vector-registry.XXXXXX)"
+trap 'rm -f -- "$docker_config/config.json"; rmdir -- "$docker_config"' EXIT
+printf '%s' "$registry_key" | docker --config "$docker_config" login rg.fr-par.scw.cloud \
+  --username nologin --password-stdin
+unset registry_key
+docker --config "$docker_config" pull '${image_reference}'
+rm -f -- "$docker_config/config.json"
+rmdir -- "$docker_config"
+trap - EXIT
+
+# Run the exact reviewed image; migrations complete before the API starts.
+export APP_IMAGE='${image_reference}'
+cd /opt/vector-search
+docker compose -f deploy/docker-compose.yml up --no-build --detach --wait --wait-timeout 900

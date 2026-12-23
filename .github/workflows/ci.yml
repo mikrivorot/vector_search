@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
@@ -9,7 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  checks:
+  review:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -24,19 +26,61 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run ESLint
+      - name: Review
+        run: npm run review
+
+  lint:
+    needs: review
+    if: ${{ !cancelled() && (needs.review.result == 'success' || (github.event_name != 'pull_request' && needs.review.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
         run: npm run lint
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Start e2e databases
         run: docker compose up -d --wait mongodb cassandra
 
-      - name: Run end-to-end tests
+      - name: Test
         run: npm run test:e2e
         env:
           E2E_MONGO_URI: mongodb://localhost:27018/?directConnection=true
           CASSANDRA_HOST: 127.0.0.1
           CASSANDRA_PORT: 9043
           CASSANDRA_DC: datacenter1
+
+      - name: Show database status and logs
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --timestamps --tail 300 mongodb cassandra
 
       - name: Stop e2e databases
         if: always()

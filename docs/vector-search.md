@@ -1,9 +1,23 @@
 # How Vector Search Compares Vectors
 
-An embedding model turns text into a vector: an array of numbers that represents aspects of its meaning. This project creates 768-number vectors for stored descriptions and search queries using the same pretrained model. See [Text Embeddings](text-embeddings.md).
+A model turns each review and each query into a vector: a list of numbers that
+represents its meaning. See [Text Embeddings](text-embeddings.md).
 
-MongoDB compares the query vector with the vectors stored in `embedding`. The index uses cosine similarity, which compares the direction of vectors; a higher score means a closer match. Results are ranked by similarity, not by whether the stored text contains the query's exact words.
+MongoDB then finds the reviews closest to the query. It compares meaning, not exact
+words.
 
-MongoDB uses ANN (Approximate Nearest Neighbor) search to find likely close matches efficiently. In this project's query, `numCandidates: 100` controls the candidate pool and `limit: 3` requests up to three results. A later `$match` keeps only results with a score of at least `0.77`, so fewer than three may be returned.
+**Cosine similarity** compares the direction of two vectors:
 
-cosine similarity:
+```text
+cosine(A, B) = (A · B) / (|A| × |B|)
+```
+
+1 means the same direction, 0 means unrelated. MongoDB converts it to a score from
+0 to 1: `(1 + cosine) / 2`. Higher is closer.
+
+The search is approximate (ANN): fast, but it can miss a close match. This project
+uses:
+
+- `numCandidates: 100`: how many close vectors to consider.
+- `limit: 3`: return up to three results.
+- Minimum score `0.77`: drop weaker matches, so you may get fewer than three.

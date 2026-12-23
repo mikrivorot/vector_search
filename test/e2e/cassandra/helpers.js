@@ -13,7 +13,10 @@ require("dotenv").config({ path: path.join(ROOT, ".env") });
 async function startServer(env, signal) {
   const server = spawn(process.execPath, ["scripts/server.js"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
-  server.stderr.on("data", (chunk) => (output += chunk));
+  server.stderr.on("data", (chunk) => {
+    output += chunk;
+    process.stderr.write(chunk);
+  });
   let onAbort;
   try {
     await new Promise((resolve, reject) => {
@@ -67,7 +70,7 @@ async function dropE2eKeyspace(client, keyspace) {
  * Full e2e fixture against the Cassandra started by `docker compose up`:
  * migrate -> load data -> start server.js, then drop the e2e keyspace and stop the server.
  */
-function createE2eFixture({ loader, port }) {
+function createE2eFixture({ loader, port, datasetUrl }) {
   const keyspace = `products_${randomUUID().replaceAll("-", "")}_e2e`;
   const { table, host, port: cassandraPort, dataCenter } = getCassandraConfig();
   // Child processes load .env too, but dotenv never overrides variables that are already set.
@@ -81,6 +84,8 @@ function createE2eFixture({ loader, port }) {
     PORT: String(port),
     NODE_USE_SYSTEM_CA: "1",
     NODE_USE_ENV_PROXY: "1",
+    ENABLE_DATASET_SETUP: datasetUrl ? "true" : "false",
+    ...(datasetUrl ? { E2E_DATASET_URL: datasetUrl } : {}),
   };
   const url = `http://127.0.0.1:${port}`;
   let client;
@@ -96,7 +101,7 @@ function createE2eFixture({ loader, port }) {
     assert.equal(existing.rowLength, 0, `Test keyspace already exists: ${keyspace}`);
     canCleanup = true;
     await runNode("scripts/cassandra/migrate.js", env, signal);
-    await runNode(loader, env, signal);
+    if (loader) await runNode(loader, env, signal);
     server = await startServer(env, signal);
   }
 
@@ -142,7 +147,11 @@ function createE2eFixture({ loader, port }) {
     });
   }
 
-  return { setup, cleanup, post, countRows, cleanData };
+  async function get(route, signal) {
+    return fetch(url + route, { signal });
+  }
+
+  return { setup, cleanup, get, post, countRows, cleanData };
 }
 
 module.exports = { createE2eFixture, ROOT };

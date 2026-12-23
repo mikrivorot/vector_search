@@ -1,0 +1,313 @@
+name: Deploy Scaleway demo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scaleway-demo
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  plan:
+    name: Plan deployment
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: scaleway-demo
+    env:
+      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
+      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      SCW_DEFAULT_PROJECT_ID: ${{ vars.SCW_PROJECT_ID }}
+      SCW_DEFAULT_ORGANIZATION_ID: ${{ vars.SCW_ORGANIZATION_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.SCW_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      STATE_BUCKET: ${{ vars.SCW_STATE_BUCKET }}
+      REGISTRY_NAMESPACE: ${{ vars.SCW_REGISTRY_NAMESPACE }}
+      TF_VAR_instance_type: ${{ vars.SCW_INSTANCE_TYPE }}
+      TF_VAR_app_revision: ${{ github.sha }}
+      TF_IN_AUTOMATION: "true"
+    defaults:
+      run:
+        working-directory: infra/scaleway
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check configuration
+        run: |
+          missing=0
+          while read -r variable setting; do
+            if [ -z "$(printenv "$variable")" ]; then
+              echo "::error::Missing $setting in the scaleway-demo environment."
+              missing=1
+            fi
+          done <<'SETTINGS'
+          SCW_ACCESS_KEY secret SCW_ACCESS_KEY
+          SCW_SECRET_KEY secret SCW_SECRET_KEY
+          SCW_DEFAULT_PROJECT_ID variable SCW_PROJECT_ID
+          SCW_DEFAULT_ORGANIZATION_ID variable SCW_ORGANIZATION_ID
+          STATE_BUCKET variable SCW_STATE_BUCKET
+          TF_VAR_instance_type variable SCW_INSTANCE_TYPE
+          REGISTRY_NAMESPACE variable SCW_REGISTRY_NAMESPACE
+          SETTINGS
+          exit "$missing"
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - name: Initialize remote state
+        run: |
+          terraform init -input=false -backend-config="bucket=$STATE_BUCKET"
+
+      - name: Refuse to replace an existing deployment
+        run: |
+          # Unlike "state list", "show" also succeeds before the first deployment.
+          state_json="$(terraform show -json)"
+          state="$(jq -r '.values.root_module.resources[]?.address' <<< "$state_json")"
+          if printf '%s\n' "$state" | grep -Fxq 'scaleway_instance_server.demo'; then
+            deployed_revision="$(terraform output -raw app_revision)"
+            if [ "$deployed_revision" != "$TF_VAR_app_revision" ]; then
+              echo "::error::A different revision is deployed. Clean it up before deploying another."
+              exit 1
+            fi
+          fi
+
+      - name: Check registry configuration
+        env:
+          REGISTRY_PULL_KEY: ${{ secrets.SCW_REGISTRY_PULL_KEY }}
+        run: |
+          if [[ ! "$REGISTRY_NAMESPACE" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; then
+            echo "::error::SCW_REGISTRY_NAMESPACE must be a lowercase namespace name, not a URL."
+            exit 1
+          fi
+          if [ -z "$REGISTRY_PULL_KEY" ] || [ "$REGISTRY_PULL_KEY" = "$SCW_SECRET_KEY" ]; then
+            echo "::error::Configure a separate read-only SCW_REGISTRY_PULL_KEY before deployment."
+            exit 1
+          fi
+          echo "IMAGE_TAG=rg.fr-par.scw.cloud/$REGISTRY_NAMESPACE/vector-search:sha-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+
+      - name: Log in to the private registry
+        uses: docker/login-action@v3
+        with:
+          registry: rg.fr-par.scw.cloud/${{ env.REGISTRY_NAMESPACE }}
+          username: nologin
+          password: ${{ secrets.SCW_SECRET_KEY }}
+
+      - name: Build and push the API image
+        id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ${{ env.IMAGE_TAG }}
+
+      - name: Select and smoke-test the pushed image
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "::error::The registry did not return a valid image digest."
+            exit 1
+          fi
+          image="rg.fr-par.scw.cloud/$REGISTRY_NAMESPACE/vector-search@$IMAGE_DIGEST"
+          docker pull "$image"
+          docker run --rm --entrypoint node "$image" -e '
+            const app = require("./src/api/app");
+            const server = app.listen(0, "127.0.0.1", async () => {
+              try {
+                const response = await fetch(`http://127.0.0.1:${server.address().port}/openapi.json`);
+                if (!response.ok) throw new Error(`OpenAPI returned ${response.status}`);
+                const spec = await response.json();
+                if (!spec.paths["/setup/mongodb"] || !spec.paths["/setup/cassandra"])
+                  throw new Error("Setup routes are missing from OpenAPI");
+                console.log("Image API smoke test passed");
+              } catch (error) {
+                console.error(error);
+                process.exitCode = 1;
+              } finally {
+                server.close();
+              }
+            });
+          '
+          # Unlike "state list", "show" also succeeds before the first deployment.
+          state_json="$(terraform show -json)"
+          state="$(jq -r '.values.root_module.resources[]?.address' <<< "$state_json")"
+          if printf '%s\n' "$state" | grep -Fxq 'scaleway_instance_server.demo'; then
+            if ! deployed_image="$(terraform output -raw image_reference)"; then
+              echo "::error::The existing deployment has no recorded image. Clean it up first."
+              exit 1
+            fi
+            if [ "$deployed_image" != "$image" ]; then
+              echo "::error::A different image is deployed. Clean it up before deploying another."
+              exit 1
+            fi
+          fi
+          echo "TF_VAR_image_reference=$image" >> "$GITHUB_ENV"
+          echo "Reviewed image: $image"
+
+      - name: Plan infrastructure
+        run: |
+          terraform plan -input=false -out=deploy.tfplan
+          if terraform show -json deploy.tfplan | jq -e \
+            '[.resource_changes[]? | select(.address == "scaleway_instance_server.demo") | .change.actions[]] | index("delete") != null' > /dev/null; then
+            echo "::error::The plan would replace the existing VM and delete its data. Clean up deliberately first."
+            exit 1
+          fi
+
+      - name: Save plan privately
+        run: |
+          aws s3 cp deploy.tfplan \
+            "s3://$STATE_BUCKET/vector-search-demo/plans/deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tfplan" \
+            --endpoint-url https://s3.fr-par.scw.cloud --region fr-par --only-show-errors
+
+  apply:
+    name: Apply reviewed deployment plan
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: scaleway-demo
+    env:
+      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
+      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      SCW_DEFAULT_PROJECT_ID: ${{ vars.SCW_PROJECT_ID }}
+      SCW_DEFAULT_ORGANIZATION_ID: ${{ vars.SCW_ORGANIZATION_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.SCW_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      STATE_BUCKET: ${{ vars.SCW_STATE_BUCKET }}
+      TF_VAR_instance_type: ${{ vars.SCW_INSTANCE_TYPE }}
+      TF_VAR_app_revision: ${{ github.sha }}
+      TF_IN_AUTOMATION: "true"
+    defaults:
+      run:
+        working-directory: infra/scaleway
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - name: Initialize remote state
+        run: |
+          terraform init -input=false -backend-config="bucket=$STATE_BUCKET"
+
+      - name: Retrieve reviewed plan
+        run: |
+          aws s3 cp \
+            "s3://$STATE_BUCKET/vector-search-demo/plans/deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tfplan" \
+            deploy.tfplan --endpoint-url https://s3.fr-par.scw.cloud --region fr-par --only-show-errors
+
+      - name: Check whether the plan creates a VM
+        id: planned
+        run: |
+          creates_vm="$(terraform show -json deploy.tfplan | jq -r \
+            'any(.resource_changes[]?; .address == "scaleway_instance_server.demo" and (.change.actions | index("create") != null))')"
+          echo "creates_vm=$creates_vm" >> "$GITHUB_OUTPUT"
+
+      - name: Check the registry pull credential
+        if: steps.planned.outputs.creates_vm == 'true'
+        env:
+          REGISTRY_PULL_KEY: ${{ secrets.SCW_REGISTRY_PULL_KEY }}
+        run: |
+          if [ -z "$REGISTRY_PULL_KEY" ] || [ "$REGISTRY_PULL_KEY" = "$SCW_SECRET_KEY" ]; then
+            echo "::error::Configure a separate read-only SCW_REGISTRY_PULL_KEY before deployment."
+            exit 1
+          fi
+
+      - name: Create infrastructure
+        id: applied
+        run: |
+          terraform apply -input=false -auto-approve deploy.tfplan
+          server_id="$(terraform output -raw server_id)"
+          if [[ ! "$server_id" =~ ^[0-9a-f-]{36}$ ]]; then
+            echo "::error::Terraform returned an invalid VM identifier."
+            exit 1
+          fi
+          echo "server_id=$server_id" >> "$GITHUB_OUTPUT"
+
+      - name: Deliver the temporary registry pull credential
+        if: steps.planned.outputs.creates_vm == 'true'
+        env:
+          SERVER_ID: ${{ steps.applied.outputs.server_id }}
+          REGISTRY_PULL_KEY: ${{ secrets.SCW_REGISTRY_PULL_KEY }}
+        run: |
+          test -n "$REGISTRY_PULL_KEY"
+          umask 077
+          header="$RUNNER_TEMP/scaleway-api-header"
+          response="$RUNNER_TEMP/scaleway-api-response"
+          trap 'rm -f -- "$header" "$response"' EXIT
+          printf 'X-Auth-Token: %s\n' "$SCW_SECRET_KEY" > "$header"
+          status="$(printf '%s' "$REGISTRY_PULL_KEY" | curl --silent --show-error \
+            --request PATCH --header @"$header" --header 'Content-Type: text/plain' \
+            --data-binary @- --output "$response" --write-out '%{http_code}' \
+            "https://api.scaleway.com/instance/v1/zones/fr-par-1/servers/$SERVER_ID/user_data/registry-pull-key")" || true
+          case "$status" in
+            2??) echo "Registry credential delivered (HTTP $status)." ;;
+            *)
+              echo "::error::Could not deliver the registry credential to the VM (HTTP $status)."
+              if [ -s "$response" ]; then cat "$response"; fi
+              exit 1
+              ;;
+          esac
+
+      - name: Verify the deployed API
+        run: |
+          address="$(terraform output -raw public_ip)"
+          echo "Swagger: http://$address:3000/api-docs"
+          for attempt in $(seq 1 120); do
+            if result="$(curl --fail --silent --show-error --max-time 5 --output /dev/null \
+              "http://$address:3000/openapi.json" 2>&1)"; then
+              echo "API is responding."
+              exit 0
+            fi
+            echo "Attempt $attempt/120: $result"
+            sleep 10
+          done
+          echo "::error::The API did not become ready. GitHub cannot read the VM's logs: open the VM's console in Scaleway, then clean up if needed."
+          exit 1
+
+      - name: Remove the temporary registry pull credential
+        if: ${{ always() && steps.planned.outputs.creates_vm == 'true' && steps.applied.outputs.server_id != '' }}
+        env:
+          SERVER_ID: ${{ steps.applied.outputs.server_id }}
+        run: |
+          umask 077
+          header="$RUNNER_TEMP/scaleway-api-header"
+          response="$RUNNER_TEMP/scaleway-api-response"
+          trap 'rm -f -- "$header" "$response"' EXIT
+          printf 'X-Auth-Token: %s\n' "$SCW_SECRET_KEY" > "$header"
+          status="$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
+            --request DELETE --header @"$header" \
+            "https://api.scaleway.com/instance/v1/zones/fr-par-1/servers/$SERVER_ID/user_data/registry-pull-key")" || true
+          case "$status" in
+            200|204|404) echo "Registry credential is no longer in VM metadata (HTTP $status)." ;;
+            *)
+              echo "::error::Could not remove the registry credential from VM metadata (HTTP $status). Revoke the pull key and clean up."
+              if [ -s "$response" ]; then cat "$response"; fi
+              exit 1
+              ;;
+          esac
+
+      - name: Remove saved plan
+        run: |
+          aws s3 rm \
+            "s3://$STATE_BUCKET/vector-search-demo/plans/deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tfplan" \
+            --endpoint-url https://s3.fr-par.scw.cloud --region fr-par --only-show-errors

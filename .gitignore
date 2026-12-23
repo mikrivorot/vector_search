@@ -4,3 +4,9 @@ node_modules
 .DS_Store
 /cassandra-product/
 /data/full/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json

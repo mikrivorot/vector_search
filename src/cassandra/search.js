@@ -3,7 +3,7 @@ const { vectorizeText } = require("./encoder");
 const { buildSearchQuery } = require("./query");
 
 // Cassandra's similarity_cosine is (1 + cosine) / 2, so 0.5 means unrelated and 1 means identical.
-// Tuned for all-MiniLM-L6-v2 on the review dataset; see README "Search Quality".
+// Tuned for all-MiniLM-L6-v2 on the review dataset; see docs/models.md.
 const MIN_SIMILARITY = Number(process.env.CASSANDRA_MIN_SIMILARITY || 0.7);
 
 async function searchReviews(text) {
