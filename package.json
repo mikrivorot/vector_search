@@ -25,7 +25,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:e2e": "NODE_USE_ENV_PROXY=1 NODE_USE_SYSTEM_CA=1 node --test test/e2e/*/*-e2e.test.js",
+    "test:e2e": "NODE_USE_ENV_PROXY=1 NODE_USE_SYSTEM_CA=1 node --test --test-concurrency=1 test/e2e/*/*-e2e.test.js",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down"
   },

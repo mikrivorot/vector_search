@@ -1,0 +1,84 @@
+name: vector-search-demo
+
+x-app: &app
+  image: "${APP_IMAGE:?APP_IMAGE must be set to the reviewed image digest}"
+  pull_policy: never
+  environment:
+    MONGO_URI: mongodb://mongodb:27017/?directConnection=true
+    MONGO_DB: myvectordb
+    REVIEWS_MONGO_COLLECTION: reviews
+    CASSANDRA_HOST: cassandra
+    CASSANDRA_PORT: "9042"
+    CASSANDRA_DC: datacenter1
+    CASSANDRA_KEYSPACE: products_ks
+    CASSANDRA_TABLE: products
+    ENABLE_DATASET_SETUP: "true"
+  volumes:
+    - model-cache:/app/node_modules/@huggingface/transformers/.cache
+
+services:
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8
+    restart: unless-stopped
+    volumes:
+      - mongodb-data:/data/db
+      - mongodb-config:/data/configdb
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/runner", "healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+  cassandra:
+    image: cassandra:5.0
+    restart: unless-stopped
+    environment:
+      CASSANDRA_CLUSTER_NAME: products-cluster
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      MAX_HEAP_SIZE: 1G
+      HEAP_NEWSIZE: 256M
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 40s
+
+  migrate:
+    <<: *app
+    command: sh -c "npm run migrate:mongodb && npm run migrate:cassandra"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      cassandra:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('node:http').get('http://127.0.0.1:3000/openapi.json', r => { r.resume(); process.exitCode = r.statusCode === 200 ? 0 : 1; }).on('error', () => process.exit(1));",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  mongodb-data:
+  mongodb-config:
+  cassandra-data:
+  model-cache:

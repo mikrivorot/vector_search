@@ -1,13 +1,18 @@
 # MongoDB vs. Atlas
 
-MongoDB is the database software; MongoDB Atlas is MongoDB's managed cloud service. Vector Search is available in supported Atlas deployments and in self-managed MongoDB deployments that meet the version requirements.
+MongoDB is the database. Atlas is MongoDB's managed cloud service.
 
-| Deployment           | Vector Search availability                               |
-| -------------------- | -------------------------------------------------------- |
-| MongoDB Atlas        | Available on supported Atlas cluster versions and tiers. |
-| Self-managed MongoDB | Available starting with MongoDB 8.0.0.                   |
-| Atlas Local          | Available through MongoDB's local Atlas deployment.      |
+| Deployment           | Vector Search                           |
+| -------------------- | --------------------------------------- |
+| MongoDB Atlas        | On supported cluster versions and tiers |
+| Self-managed MongoDB | From version 8.0.0                      |
+| Atlas Local          | Included                                |
 
-The Vector Search index definition and `$vectorSearch` query are conceptually the same. Atlas manages the search service for you; a self-managed deployment needs Vector Search support configured and running. Check the [MongoDB Vector Search documentation](https://www.mongodb.com/docs/vector-search/) for current deployment requirements.
+The index and the `$vectorSearch` query are essentially the same everywhere. Atlas
+runs the search service for you. If you host MongoDB yourself, you set it up. Check the
+[MongoDB documentation](https://www.mongodb.com/docs/vector-search/) for current
+requirements.
 
-This project's `src/mongodb/db/mongo.js` accepts `MONGO_URI` for a local connection, or builds an Atlas `mongodb+srv://` URI from the Atlas settings. See [Local MongoDB Commands](local-mongodb-commands.md).
+This project connects in [mongo.js](../src/mongodb/db/mongo.js). It uses `MONGO_URI`
+if set, otherwise the Atlas settings. See
+[Local MongoDB Commands](local-mongodb-commands.md).

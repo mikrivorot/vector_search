@@ -14,7 +14,7 @@ function toDocument(row, embedding) {
 }
 
 // Atlas vectorSearchScore for cosine is (1 + cosine) / 2: 0.5 = unrelated, 1 = identical.
-// minScore tuned for bge-base-en-v1.5 on this dataset; see README "Why these params".
+// minScore tuned for bge-base-en-v1.5 on this dataset; see docs/models.md.
 const SEARCH = {
   limit: 3,
   numCandidates: 100,

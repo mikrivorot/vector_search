@@ -1,8 +1,7 @@
 # MongoDB Vector Search Index
 
-This project stores 768-dimensional bge-base-en-v1.5 embeddings in each document's `embedding` field. A Vector Search index helps MongoDB find documents with vectors most similar to a query vector, enabling semantic search rather than exact text matching.
-
-The index definition used by this project is:
+Each review has a 768-number vector in its `embedding` field. The index finds the
+vectors closest to the query vector. This is search by meaning, not by exact words.
 
 ```json
 {
@@ -17,20 +16,28 @@ The index definition used by this project is:
 }
 ```
 
-The index is created by the project migration:
+Create it with:
 
 ```sh
 npm run migrate:mongodb
 ```
 
-The command creates the collection if needed and an index named `reviews_embedding_index`. If an index with that name already exists, the migration skips it; it does not update an existing definition. Index creation is asynchronous and may take time before the index is ready for queries.
+- This creates the collection, if needed, and the index `reviews_embedding_index`.
+- An existing index is skipped, not updated.
+- MongoDB builds the index in the background. Search works once it is ready.
 
-Queries use MongoDB's `$vectorSearch` aggregation stage and an embedding generated with the same model and dimensions as the stored vectors. See [Text Embeddings](text-embeddings.md) for how this project generates vectors.
+Queries use `$vectorSearch` with a vector from the same model. See
+[Text Embeddings](text-embeddings.md).
 
 ## How It Differs from a Regular Index
 
-A regular MongoDB index, created with `collection.createIndex()`, optimizes ordinary matching and sorting, such as filtering by `category` or sorting by `date`. It does not calculate cosine similarity and cannot replace a Vector Search index for nearest-neighbor queries. Conversely, a Vector Search index does not replace regular indexes for ordinary filters and sorts. A collection can use both kinds.
+| Index         | Use it for                                                 |
+| ------------- | ---------------------------------------------------------- |
+| Regular       | Exact filters and sorting, such as by `category` or `date` |
+| Vector Search | Finding similar vectors                                    |
+
+One cannot replace the other. A collection can have both.
 
 ![Atlas Vector Search index in the READY state](image.png)
 
-For deployment requirements, see [MongoDB vs. Atlas](mongodb-vs-atlas.md).
+For requirements, see [MongoDB vs. Atlas](mongodb-vs-atlas.md).

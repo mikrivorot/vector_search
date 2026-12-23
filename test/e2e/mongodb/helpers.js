@@ -37,7 +37,7 @@ async function waitForIndex(collection, signal) {
  * Full e2e fixture: load data/test/products.csv with the real loader, build the vector index,
  * wait until it is queryable, and serve the real app on an ephemeral port.
  */
-function createSearchFixture() {
+function createSearchFixture({ preload = true } = {}) {
   let database;
   let collection;
   let server;
@@ -49,11 +49,13 @@ function createSearchFixture() {
     assert.equal(database.databaseName, "test");
     await cleanupCollections(database, names);
 
-    // Load first, then index: the initial index build includes every loaded document.
     collection = await ensureCollection();
-    await loadReviews(readReviews(TEST_CSV));
-    await ensureVectorIndex(collection);
-    await waitForIndex(collection, signal);
+    if (preload) {
+      // Load first, then index: the initial index build includes every loaded document.
+      await loadReviews(readReviews(TEST_CSV));
+      await ensureVectorIndex(collection);
+      await waitForIndex(collection, signal);
+    }
 
     server = app.listen(0, "127.0.0.1");
     await new Promise((resolve, reject) => {
@@ -107,7 +109,11 @@ function createSearchFixture() {
     });
   }
 
-  return { setup, cleanup, post, countDocuments, cleanData };
+  async function get(route, signal) {
+    return fetch(url + route, { signal });
+  }
+
+  return { setup, cleanup, get, post, countDocuments, cleanData };
 }
 
 module.exports = { createSearchFixture, TEST_CSV };

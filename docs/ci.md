@@ -2,35 +2,46 @@
 
 ![Diagram of the GitHub Actions test job starting Docker databases, running the app tests, and publishing logs](ci-app-launch.svg)
 
-GitHub Actions reads [the workflow](../.github/workflows/ci.yml) and starts a
-temporary `ubuntu-latest` VM for each job. Each job checks out the repository and
-installs its Node.js dependencies; commands do not run inside GitHub's web service.
+CI is defined in [ci.yml](../.github/workflows/ci.yml). Each job gets a new
+temporary Linux VM, checks out the code and installs dependencies.
 
-For pull requests, the **review**, **lint**, and **test** jobs run in that order
-using `needs`; a failure skips dependent jobs. On pushes to `main`, review is
-skipped and lint runs before test. Each job has its own runner, so it repeats
-the checkout, Node.js setup, and dependency installation.
+| When                       | Jobs, in order       |
+| -------------------------- | -------------------- |
+| Pull request               | review → lint → test |
+| Push to `main`             | lint → test          |
+| Manual Scaleway deployment | lint → test          |
 
-In the test job, Docker Compose pulls and starts the MongoDB and Cassandra containers.
-Then `npm run test:e2e` runs on the VM and connects to them via `localhost`.
-MongoDB tests import `src/api/app` and listen on an available port; Cassandra
-tests spawn `node scripts/server.js` on port 3101. The workflow stops the
-containers even if an earlier test-job step fails, and GitHub discards the VM
-when the job finishes.
+If a job fails, the next ones are skipped.
+
+The test job starts both databases in Docker, then runs `npm run test:e2e` on the
+VM. The databases are always stopped at the end.
 
 ## Offline code review
 
-On pull requests, before starting the databases, CI runs `npm run review`. This uses selected
+`npm run review` looks for likely bugs using selected
 [SonarJS](https://github.com/SonarSource/SonarJS/tree/master/packages/analysis/src/jsts/rules)
-ESLint rules to detect potential bugs, such as identical conditions and repeated
-collection writes. It analyzes the checked-out JavaScript locally, without sending
-source code to a review service; installing dependencies still requires access
-to the npm registry. A finding fails the job and appears in its logs. Run the
-same command locally after `npm install`. This is static analysis, not an AI
-or human review, and it does not create pull request review comments.
+rules. For example, it finds repeated conditions.
+
+- It is static analysis, not an AI or human review.
+- It does not send your code anywhere.
+- A finding fails the job. Look for it in the log: there are no PR comments.
+
+You can run the same command locally after `npm install`.
 
 ## Find results in GitHub
 
-Open the repository's **Actions** tab, choose **CI**, then open the run and a
-job to see its step results and logs. A pull request also links to the run in its
+Open **Actions → CI**, then a run, then a job. In a pull request, use the
 **Checks** tab.
+
+If the tests fail, check these steps:
+
+- **Test**: test and API errors.
+- **Show database status and logs**: container status and the last 300 log lines
+  of each database.
+
+For more detail in any workflow, open the failed run, choose **Re-run jobs** and
+tick **Enable debug logging**.
+
+**Logs of a public repository are public.** GitHub hides its secrets, but do not
+print other private values. Do not set `TF_LOG=debug` for the Scaleway workflows:
+it logs API traffic.
